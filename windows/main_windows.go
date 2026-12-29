@@ -25,7 +25,7 @@ const (
 	class     = "ListeningRoomWindow"
 	night     = 0x000d0c0a // #0a0c0d, the way Windows writes colours (BGR)
 	cream     = 0x00cbe7f6
-	version   = "1.1.2"
+	version   = "1.1.13"
 	getEngine = "https://go.microsoft.com/fwlink/p/?LinkId=2124703" // Microsoft's own WebView2 installer
 )
 
