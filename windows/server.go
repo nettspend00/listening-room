@@ -24,7 +24,7 @@ import (
 var web embed.FS
 
 // Spotify only lets people back in at an address it was told about, so this one must never change.
-const addr = "127.0.0.1:3345"
+var addr = "127.0.0.1:3345"
 
 // Set here, not looked up: Windows keeps its own list of file types and other programs can break it.
 var types = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".hdr": "application/octet-stream"}

@@ -12,7 +12,7 @@ export class Home {
   choose(k, id) { if (KIND[k] && !this.has(k, id)) this.trying = { kind: k, id }; else { if (this.trying?.kind === k) this.trying = null; this.mine[k] = id; this.save(); } this.apply(); this.change(); }
   undo() { if (!this.trying) return; this.trying = null; this.apply(); this.change(); }
   buy() { const t = this.trying; if (!t) return false; const i = item(t.kind, t.id); if (this.mine.coins < i.price) return false; this.mine.coins -= i.price; this.mine.owned.push(`${t.kind}:${t.id}`); this.mine[t.kind] = t.id; this.trying = null; this.write(); this.apply(); this.change(); return true; }
-  listen(dt) { this.mine.heard += dt; this.part += dt * COINS_A_MINUTE / 60; if (this.part < 1) return 0; const n = Math.floor(this.part); this.part -= n; this.mine.coins += n; this.save(); this.change(); return n; }
+  listen(dt) { this.mine.heard += dt; this.part += dt * COINS_A_MINUTE / 60; if (this.part < 1 - 1e-6) return 0; const n = Math.floor(this.part + 1e-6); this.part -= n; this.mine.coins += n; this.save(); this.change(); return n; }
 
   get speaker() { return item('spk', this.now.spk); }
   get spots() { return this.mine[this.speaker.tall ? 'tall' : 'low']; }
