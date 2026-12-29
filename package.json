@@ -4,7 +4,7 @@
   "description": "A 3D listening room for your Spotify albums",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/test-room.mjs browse && node tools/test-room.mjs play && node tools/test-room.mjs swap && node tools/test-spotify.mjs"
+    "test": "node tools/test-room.mjs browse && node tools/test-room.mjs play && node tools/test-room.mjs swap && node tools/test-spotify.mjs && node tools/test-hands.mjs && node tools/exe.mjs test && node tools/test-spotify.mjs app"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^6.0.0",
