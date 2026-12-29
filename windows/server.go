@@ -1,0 +1,142 @@
+// The listening room for Windows. The whole room is packed inside this program, which hands it to its own window
+// over a private address that only this computer can reach.
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"sync"
+)
+
+//go:embed all:web
+var web embed.FS
+
+// Spotify only lets people back in at an address it was told about, so this one must never change.
+const addr = "127.0.0.1:3345"
+
+// Set here, not looked up: Windows keeps its own list of file types and other programs can break it.
+var types = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".hdr": "application/octet-stream"}
+
+// The only pages the room may open in the normal browser.
+func mayOpen(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	return u.Host == "developer.spotify.com" || u.Host == "open.spotify.com" || (u.Host == "accounts.spotify.com" && u.Path == "/authorize")
+}
+
+type room struct {
+	files   fs.FS
+	open    func(string) // open a page in the normal browser
+	arrived func()       // someone just finished logging in
+	mu      sync.Mutex
+	back    map[string]string // what Spotify sent back, by login attempt
+}
+
+func newRoom(open func(string), arrived func()) *room {
+	f, err := fs.Sub(web, "web")
+	if err != nil {
+		panic(err)
+	}
+	return &room{files: f, open: open, arrived: arrived, back: map[string]string{}}
+}
+
+func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Host != addr {
+		http.Error(w, "not here", http.StatusForbidden)
+		return
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if strings.HasPrefix(p, "app/") {
+		s.app(w, r, p[4:])
+		return
+	}
+	if p == "" {
+		if q := r.URL.Query(); q.Get("state") != "" && (q.Get("code") != "" || q.Get("error") != "") {
+			s.mu.Lock()
+			if len(s.back) > 20 {
+				s.back = map[string]string{}
+			}
+			s.back[q.Get("state")] = r.URL.RawQuery
+			s.mu.Unlock()
+			h.Set("Content-Type", types[".html"])
+			io.WriteString(w, done)
+			s.arrived()
+			return
+		}
+		p = "index.html"
+	}
+	b, err := fs.ReadFile(s.files, p)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if p == "config.json" { // tells the page it is running as the PC app
+		c := map[string]any{}
+		json.Unmarshal(b, &c)
+		c["app"] = true
+		b, _ = json.Marshal(c)
+	}
+	if t := types[path.Ext(p)]; t != "" {
+		h.Set("Content-Type", t)
+	}
+	w.Write(b)
+}
+
+func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
+	if r.Header.Get("X-Room") != "1" { // other websites can't send this, so only the room itself gets through
+		http.Error(w, "no", http.StatusForbidden)
+		return
+	}
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+	switch {
+	case what == "back":
+		s.mu.Lock()
+		q, ok := s.back[r.URL.Query().Get("state")]
+		delete(s.back, r.URL.Query().Get("state"))
+		s.mu.Unlock()
+		if !ok {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, q)
+	case what == "open" && r.Method == http.MethodPost:
+		if !mayOpen(string(body)) {
+			http.Error(w, "not that page", http.StatusBadRequest)
+			return
+		}
+		s.open(string(body))
+		w.WriteHeader(http.StatusNoContent)
+	case what == "log" && r.Method == http.MethodPost:
+		log.Printf("room: %.400q", body)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (s *room) serve() error {
+	l, err := net.Listen("tcp4", addr)
+	if err != nil {
+		return err
+	}
+	go http.Serve(l, s)
+	return nil
+}
+
+const done = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>You're in</title><style>@font-face{font-family:F;font-weight:700;src:url(/fonts/fg-700.woff2)}@font-face{font-family:F;font-weight:500;src:url(/fonts/fg-500.woff2)}
+html,body{height:100%;margin:0}body{display:grid;place-content:center;padding:0 32px;background:#0a0c0d;color:#f6e7cb;font:500 18px/1.45 F,"Segoe UI",sans-serif}h1{font-size:44px;line-height:1;margin:0 0 12px}p{margin:0;color:#d8c9ab}</style>
+<h1>All done</h1><p>Go back to the listening room. You can close this window.</p><script>history.replaceState(null,'','/');setTimeout(close,500)</script></html>`
