@@ -2,7 +2,9 @@ package sound
 
 import (
 	"math"
+	"sync"
 	"testing"
+	"time"
 )
 
 // drive plays a note through the engine the way Windows would: uneven little packets in, uneven little packets out.
@@ -73,5 +75,37 @@ func TestNeverBlasts(t *testing.T) { // the original ignores being turned down
 	}
 	if v, _ := drive(e, 1, 1, &at); v > .01 {
 		t.Errorf("and go quiet, got %v", v)
+	}
+}
+
+// The page, the window closing and an impatient hand can all ask at once.
+func TestEverybodyAtOnce(t *testing.T) {
+	t.Setenv("PRETEND_SOUND", "1")
+	e := NewEngine(func() uint32 { return 1 })
+	var all sync.WaitGroup
+	for k := 0; k < 12; k++ {
+		all.Add(1)
+		go func() {
+			defer all.Done()
+			for i := 0; i < 6; i++ {
+				switch (i + k) % 4 {
+				case 0:
+					e.Start()
+				case 1:
+					e.Go(.02)
+				case 2:
+					e.Set(Scene{Hi: [3]float64{2, 2.5, 4}, Volume: .5})
+				case 3:
+					e.Stop()
+				}
+				time.Sleep(time.Duration(k) * time.Millisecond)
+			}
+		}()
+	}
+	all.Wait()
+	e.Stop()
+	e.Stop()
+	if e.Levels().State != Off {
+		t.Error("still on after stopping")
 	}
 }

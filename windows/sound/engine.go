@@ -2,8 +2,10 @@ package sound
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"math"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,9 +28,11 @@ type Levels struct {
 
 // Engine listens to one program's sound, puts it in the room and plays the result.
 type Engine struct {
+	turn   sync.Mutex // one Start or Stop at a time, whoever asks
 	mu     sync.Mutex
 	scene  Scene
 	fresh  bool
+	begin  float64 // set by Go, picked up by the player: how many times quieter the original now is
 	level  Levels
 	why    string
 	stop   chan struct{}
@@ -70,8 +74,18 @@ func (e *Engine) fail(err error) {
 	e.mu.Unlock()
 }
 
+// caught turns a mistake in the sound code into "3D sound is off" instead of taking the whole app down.
+func (e *Engine) caught() {
+	if x := recover(); x != nil {
+		log.Printf("room sound broke: %v\n%s", x, debug.Stack())
+		e.fail(fmt.Errorf("%v", x))
+	}
+}
+
 // Start begins listening. It returns at once; Levels tells when it is Ready.
 func (e *Engine) Start() {
+	e.turn.Lock()
+	defer e.turn.Unlock()
 	e.mu.Lock()
 	if e.stop != nil {
 		e.mu.Unlock()
@@ -80,7 +94,7 @@ func (e *Engine) Start() {
 	stop := make(chan struct{})
 	e.stop, e.level.State, e.why = stop, Starting, ""
 	e.room, e.gain, e.want, e.fade, e.fadeTo, e.guard, e.over, e.before, e.after, e.checking, e.full = NewRoom(e.scene), 1, 1, 0, 0, 1, 0, 0, 0, 0, false
-	e.read = float64(e.wrote.Load())
+	e.read, e.begin = float64(e.wrote.Load()), 0
 	e.mu.Unlock()
 	e.done.Add(1)
 	go func() {
@@ -93,6 +107,8 @@ func (e *Engine) Start() {
 
 // Stop fades out and lets go of the sound. After it returns the page can turn the original back up.
 func (e *Engine) Stop() {
+	e.turn.Lock()
+	defer e.turn.Unlock()
 	e.mu.Lock()
 	stop, on := e.stop, e.level.State == On
 	e.fadeTo = 0
@@ -117,8 +133,7 @@ func (e *Engine) Go(quiet float64) {
 	if e.level.State != Ready {
 		return
 	}
-	e.want = 1 / clamp(quiet, .001, 1)
-	e.gain, e.fadeTo, e.hold, e.checking, e.level.State = e.want, 1, Rate*3/10, Rate*3/2, On
+	e.begin, e.fadeTo, e.level.State = 1/clamp(quiet, .001, 1), 1, On
 }
 
 func (e *Engine) hear(l, r float32) {
@@ -135,6 +150,9 @@ func (e *Engine) play(x []float32) {
 	if e.fresh {
 		e.room.Set(e.scene)
 		e.fresh = false
+	}
+	if e.begin > 0 {
+		e.want, e.gain, e.hold, e.checking, e.begin = e.begin, e.begin, Rate*3/10, Rate*3/2, 0
 	}
 	state := e.level.State
 	fadeTo := e.fadeTo

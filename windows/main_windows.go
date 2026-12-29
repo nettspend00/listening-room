@@ -5,8 +5,11 @@ import (
 	"errors"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
+	"time"
 	"unsafe"
 
 	"github.com/wailsapp/go-webview2/pkg/edge"
@@ -32,8 +35,11 @@ var (
 	view               *edge.Chromium
 	full               bool
 	before             placement
+	blind              bool // only for testing without a browser (-tags standin)
 	dataDir            string
 	engine             *sound.Engine
+	again, closing     bool
+	began              = time.Now()
 )
 
 type rect struct{ L, T, R, B int32 }
@@ -66,8 +72,21 @@ type monitor struct {
 	Flags         uint32
 }
 
-func ptr[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
-func text(s string) *uint16   { p, _ := windows.UTF16PtrFromString(s); return p }
+// ptr gives Windows an address. Go moves small local variables around when a thread needs more room, and Windows would go on
+// writing to the old place, so anything passed through here is first pinned down where it never moves.
+func ptr[T any](p *T) uintptr {
+	if never {
+		pinned = unsafe.Pointer(p)
+	}
+	return uintptr(unsafe.Pointer(p))
+}
+
+var (
+	never  bool
+	pinned unsafe.Pointer
+)
+
+func text(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 
 func say(s string, style uint32) int32 {
 	r, _ := windows.MessageBox(windows.HWND(hwnd), text(s), text(title), style)
@@ -105,8 +124,9 @@ func main() {
 	}
 	if f, err := os.OpenFile(logs, how, 0o644); err == nil {
 		log.SetOutput(f)
+		debug.SetCrashOutput(f, debug.CrashOptions{}) // if it ever dies, the reason is in the log
 	}
-	log.Println("---- opened, version", version, map[bool]string{true: "sound test"}[soundTest != ""])
+	log.Println("---- opened, version", version, map[bool]string{true: "sound test " + soundTest}[soundTest != ""])
 	defer func() {
 		if e := recover(); e != nil {
 			log.Println("stopped:", e)
@@ -115,7 +135,7 @@ func main() {
 		}
 	}()
 
-	s := newRoom(openOutside, func() { toFront(hwnd) }, func() uint32 { return sound.ChildOf(windows.GetCurrentProcessId(), "msedgewebview2.exe") })
+	s := newRoom(openOutside, func() { toFront(hwnd) }, music)
 	if err := s.serve(); err != nil {
 		log.Println(err)
 		say("Another program is using the address this app needs (http://"+addr+"). Restart your PC and open the listening room again.", windows.MB_ICONERROR)
@@ -132,12 +152,19 @@ func main() {
 	}
 
 	makeWindow()
+	if blind {
+		wait()
+		return
+	}
 	view = edge.NewChromium()
 	view.DataPath = filepath.Join(dataDir, "Data")
 	view.SetErrorCallback(func(err error) {
 		log.Println("window:", err)
 		if errors.Is(err, windows.ERROR_SUCCESS) {
 			return
+		}
+		if closing { // shut while it was still opening: nothing is wrong
+			os.Exit(0)
 		}
 		say("The room's window could not start.\n\n"+err.Error(), windows.MB_ICONERROR)
 	})
@@ -150,6 +177,7 @@ func main() {
 		log.Println("part of the window stopped:", k)
 		switch k {
 		case edge.COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED:
+			again = time.Since(began) > 20*time.Second // open afresh, unless it died straight away
 			call("PostMessageW", hwnd, 0x0010, 0, 0)
 		case edge.COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED:
 			view.Navigate("http://" + addr + "/")
@@ -172,11 +200,29 @@ func main() {
 	view.Navigate("http://" + addr + "/")
 	view.Focus()
 
+	wait()
+}
+
+func wait() {
 	var m message
 	for int32(call("GetMessageW", ptr(&m), 0, 0, 0)) > 0 {
 		call("TranslateMessage", ptr(&m))
 		call("DispatchMessageW", ptr(&m))
 	}
+	log.Println("closed")
+	if again {
+		if me, err := os.Executable(); err == nil {
+			log.Println("opening again:", exec.Command(me).Start())
+		}
+	}
+}
+
+// music says which program is making the sound we listen to: our own window's browser part.
+func music() uint32 {
+	if blind {
+		return windows.GetCurrentProcessId()
+	}
+	return sound.ChildOf(windows.GetCurrentProcessId(), "msedgewebview2.exe")
 }
 
 func makeWindow() {
@@ -252,9 +298,16 @@ func proc(h, msg, w, l uintptr) uintptr {
 		call("PostQuitMessage", 0)
 		return 0
 	case 0x0010: // closing
+		closing = true
 		remember()
-		if engine != nil {
-			engine.Stop()
+		if engine != nil { // let the sound fade out, but never keep the window waiting for it
+			quiet := make(chan bool)
+			go func() { engine.Stop(); close(quiet) }()
+			select {
+			case <-quiet:
+			case <-time.After(1500 * time.Millisecond):
+				log.Println("room sound: still busy while closing")
+			}
 		}
 		if view != nil {
 			view.ShuttingDown()

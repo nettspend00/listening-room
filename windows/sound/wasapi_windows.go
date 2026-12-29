@@ -31,7 +31,20 @@ func (o *object) release() {
 type code uint32
 
 func (c code) Error() string { return fmt.Sprintf("Windows said %#08x", uint32(c)) }
-func at[T any](p *T) uintptr { return uintptr(unsafe.Pointer(p)) }
+
+// at gives Windows an address, pinned down first: see ptr in main_windows.go.
+func at[T any](p *T) uintptr {
+	if never {
+		pinned = unsafe.Pointer(p)
+	}
+	return uintptr(unsafe.Pointer(p))
+}
+
+var (
+	never  bool
+	pinned unsafe.Pointer
+)
+
 func id(s string) *windows.GUID {
 	g, err := windows.GUIDFromString("{" + s + "}")
 	if err != nil {
@@ -102,12 +115,12 @@ type waiter struct {
 }
 
 var waiterTable = [4]uintptr{
-	windows.NewCallback(func(w *waiter, want *windows.GUID, out *unsafe.Pointer) uintptr {
+	windows.NewCallback(func(w *waiter, want *windows.GUID, out *uintptr) uintptr { // a plain number: Go must not look at what Windows had there before
 		if *want == *iidDone || *want == *iidAgile || *want == *iidUnknown {
-			*out = unsafe.Pointer(w)
+			*out = uintptr(unsafe.Pointer(w))
 			return 0
 		}
-		*out = nil
+		*out = 0
 		return 0x80004002
 	}),
 	windows.NewCallback(func(w *waiter) uintptr { return 2 }),
@@ -159,8 +172,14 @@ func listen(pid uint32, flags uintptr) (client *object, event windows.Handle, er
 
 func (e *Engine) capture(stop chan struct{}, ready chan<- error) {
 	defer thread()()
+	defer e.caught()
 	pid := uint32(0)
 	for k := 0; k < 40 && pid == 0; k++ {
+		select {
+		case <-stop: // closing: nobody is waiting for an answer any more
+			return
+		default:
+		}
 		if pid = e.target(); pid == 0 {
 			time.Sleep(100 * time.Millisecond)
 		}
@@ -225,8 +244,9 @@ func (e *Engine) capture(stop chan struct{}, ready chan<- error) {
 	}
 }
 
-func (e *Engine) run(stop chan struct{}) error {
+func (e *Engine) run(stop chan struct{}) (err error) {
 	defer thread()()
+	defer e.caught()
 	v := windows.RtlGetVersion()
 	log.Printf("room sound: Windows %d.%d build %d", v.MajorVersion, v.MinorVersion, v.BuildNumber)
 	ready, quit := make(chan error, 1), make(chan struct{})
@@ -350,6 +370,9 @@ func (e *Engine) output(stop chan struct{}) error {
 			var data *float32
 			if err := box.call(3, uintptr(n), at(&data)); err != nil {
 				return err
+			}
+			if data == nil { // Windows gave us nowhere to write: open the sound card again
+				return fmt.Errorf("no room to write")
 			}
 			e.play(unsafe.Slice(data, n*2))
 			if err := box.call(4, uintptr(n), 0); err != nil {
