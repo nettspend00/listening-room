@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"listeningroom/sound"
 )
@@ -45,6 +46,8 @@ type room struct {
 	mu      sync.Mutex
 	engine  *sound.Engine
 	back    map[string]string // what Spotify sent back, by login attempt
+	asked   atomic.Bool       // the window has fetched the page
+	up      atomic.Bool       // the page says the room is on screen
 }
 
 func newRoom(open func(string), arrived func(), listenTo func() uint32) *room {
@@ -82,6 +85,7 @@ func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p = "index.html"
+		s.asked.Store(true)
 	}
 	b, err := fs.ReadFile(s.files, p)
 	if err != nil {
@@ -129,6 +133,10 @@ func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
 			return
 		}
 		s.open(string(body))
+		w.WriteHeader(http.StatusNoContent)
+	case what == "up" && r.Method == http.MethodPost:
+		s.up.Store(true)
+		log.Printf("the room is up: %.200q", body)
 		w.WriteHeader(http.StatusNoContent)
 	case what == "log" && r.Method == http.MethodPost:
 		log.Printf("room: %.400q", body)

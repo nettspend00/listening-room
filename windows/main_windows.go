@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -24,7 +25,7 @@ const (
 	class     = "ListeningRoomWindow"
 	night     = 0x000d0c0a // #0a0c0d, the way Windows writes colours (BGR)
 	cream     = 0x00cbe7f6
-	version   = "1.1.0"
+	version   = "1.1.2"
 	getEngine = "https://go.microsoft.com/fwlink/p/?LinkId=2124703" // Microsoft's own WebView2 installer
 )
 
@@ -39,6 +40,7 @@ var (
 	dataDir            string
 	engine             *sound.Engine
 	again, closing     bool
+	shown              atomic.Bool // the browser part has taken over the window
 	began              = time.Now()
 )
 
@@ -108,10 +110,6 @@ func toFront(h uintptr) {
 
 func main() {
 	runtime.LockOSThread()
-	if old := call("FindWindowW", ptr(text(class)), 0); old != 0 { // already open: bring that one forward
-		toFront(old)
-		return
-	}
 	base, err := os.UserCacheDir()
 	if err != nil {
 		base = os.TempDir()
@@ -129,12 +127,20 @@ func main() {
 	log.Println("---- opened, version", version, map[bool]string{true: "sound test " + soundTest}[soundTest != ""])
 	defer func() {
 		if e := recover(); e != nil {
+			if closing { // shut while it was still opening: nothing is wrong
+				reopen()
+				os.Exit(0)
+			}
 			log.Println("stopped:", e)
 			say("Something went wrong and the room had to close. There are details in\n"+filepath.Join(dataDir, "log.txt"), windows.MB_ICONERROR)
 			os.Exit(1)
 		}
 	}()
 
+	if older() {
+		return
+	}
+	fresh()
 	s := newRoom(openOutside, func() { toFront(hwnd) }, music)
 	if err := s.serve(); err != nil {
 		log.Println(err)
@@ -152,18 +158,20 @@ func main() {
 	}
 
 	makeWindow()
+	go watch(s)
 	if blind {
 		wait()
 		return
 	}
 	view = edge.NewChromium()
-	view.DataPath = filepath.Join(dataDir, "Data")
+	view.DataPath = keep
 	view.SetErrorCallback(func(err error) {
 		log.Println("window:", err)
 		if errors.Is(err, windows.ERROR_SUCCESS) {
 			return
 		}
-		if closing { // shut while it was still opening: nothing is wrong
+		if closing {
+			reopen()
 			os.Exit(0)
 		}
 		say("The room's window could not start.\n\n"+err.Error(), windows.MB_ICONERROR)
@@ -199,6 +207,8 @@ func main() {
 	view.Resize()
 	view.Navigate("http://" + addr + "/")
 	view.Focus()
+	shown.Store(true)
+	log.Println("window ready")
 
 	wait()
 }
@@ -209,6 +219,10 @@ func wait() {
 		call("TranslateMessage", ptr(&m))
 		call("DispatchMessageW", ptr(&m))
 	}
+	reopen()
+}
+
+func reopen() {
 	log.Println("closed")
 	if again {
 		if me, err := os.Executable(); err == nil {
@@ -240,6 +254,7 @@ func makeWindow() {
 	if hwnd == 0 {
 		panic("no window")
 	}
+	call("SetPropW", hwnd, ptr(text("version")), number())
 	for k, v := range map[uintptr]uint32{20: 1, 35: night, 36: cream} { // dark title bar that blends into the room
 		dwm.NewProc("DwmSetWindowAttribute").Call(hwnd, k, ptr(&v), 4)
 	}
@@ -296,6 +311,16 @@ func proc(h, msg, w, l uintptr) uintptr {
 	switch msg {
 	case 0x0002: // destroyed
 		call("PostQuitMessage", 0)
+		return 0
+	case 0x000F: // until the room itself appears, the window says what it is doing
+		if !shown.Load() {
+			paint(h)
+			return 0
+		}
+	case freshStart:
+		again = true
+		os.WriteFile(filepath.Join(dataDir, "fresh"), nil, 0o644)
+		call("PostMessageW", h, 0x0010, 0, 0)
 		return 0
 	case 0x0010: // closing
 		closing = true

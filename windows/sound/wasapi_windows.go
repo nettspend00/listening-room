@@ -97,7 +97,7 @@ func thread() func() {
 	runtime.LockOSThread()
 	ole32.NewProc("CoInitializeEx").Call(0, 0)
 	var n uint32
-	task, _ := windows.UTF16PtrFromString("Pro Audio")
+	task, _ := windows.UTF16PtrFromString("Audio")
 	h, _, _ := avrt.NewProc("AvSetMmThreadCharacteristicsW").Call(at(task), at(&n))
 	return func() {
 		if h != 0 {
@@ -218,8 +218,10 @@ func (e *Engine) capture(stop chan struct{}, ready chan<- error) {
 			return
 		default:
 		}
-		windows.WaitForSingleObject(ev, 200)
-		for {
+		if r, _ := windows.WaitForSingleObject(ev, 200); r == windows.WAIT_FAILED {
+			time.Sleep(20 * time.Millisecond)
+		}
+		for packets := 0; packets < 64; packets++ { // then look whether it is time to stop, whatever Windows says
 			var n, flags uint32
 			var data *[1 << 20][2]float32
 			if box.call(5, at(&n)) != nil || n == 0 {
