@@ -48,6 +48,7 @@ type room struct {
 	engine  *sound.Engine
 	back    map[string]string // what Spotify sent back, by login attempt
 	keep    string            // the file with your room in it
+	music   *tunes            // your own files
 	asked   atomic.Bool       // the window has fetched the page
 	up      atomic.Bool       // the page says the room is on screen
 }
@@ -69,6 +70,10 @@ func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	p := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if strings.HasPrefix(p, "m/") && s.music != nil {
+		s.music.file(w, r, p[2:])
+		return
+	}
 	if strings.HasPrefix(p, "app/") {
 		s.app(w, r, p[4:])
 		return
@@ -112,6 +117,10 @@ func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
 	if r.Header.Get("X-Room") != "1" { // other websites can't send this, so only the room itself gets through
 		http.Error(w, "no", http.StatusForbidden)
+		return
+	}
+	if (what == "music" || strings.HasPrefix(what, "music/")) && s.music != nil {
+		s.music.api(w, r, strings.TrimPrefix(what[5:], "/"))
 		return
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 128<<10))

@@ -34,6 +34,7 @@ async function find(t) {
   return plain ? { plain: plainOf(plain) } : { none: true };
 }
 export function lyricsFor(t) {
+  if (t.file && t.own) { const k = 'own:' + t.file; if (!mem.has(k)) mem.set(k, t.own(t).then(x => { const L = parseLRC(x), p = plainOf(x).filter(Boolean); return L.length > 1 ? { lines: L } : p.length > 1 ? { plain: p } : null; }).catch(() => null).then(r => r || lyricsFor({ ...t, file: null }))); return mem.get(k); } if (!t.artist) return Promise.resolve({ none: true });
   const key = `words:${t.artist}|${t.title}|${Math.round(t.ms / 1000)}`; if (mem.has(key)) return mem.get(key);
   const p = (async () => { try { const s = localStorage.getItem(key); if (s) return JSON.parse(s); } catch {} const out = await new Promise((ok, no) => { queue.push({ t, ok, no }); pump(); }); if (!out.none) try { localStorage.setItem(key, JSON.stringify(out)); } catch {} return out; })();
   mem.set(key, p); p.then(r => r.none && setTimeout(() => mem.delete(key), 6e5)).catch(() => mem.delete(key)); return p;

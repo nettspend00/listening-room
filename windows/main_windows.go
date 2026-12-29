@@ -143,6 +143,8 @@ func main() {
 	fresh()
 	s := newRoom(openOutside, func() { toFront(hwnd) }, music)
 	s.keep = filepath.Join(dataDir, "room.json")
+	s.music = newMusic(musicHome(), filepath.Join(dataDir, "music.json"), pickFolder, openOutside)
+	s.music.scan()
 	if err := s.serve(); err != nil {
 		log.Println(err)
 		say("Another program is using the address this app needs (http://"+addr+"). Restart your PC and open the listening room again.", windows.MB_ICONERROR)

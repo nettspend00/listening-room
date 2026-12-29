@@ -1,11 +1,11 @@
 // The crate. Every sleeve is a hinged card with weight: a finger tips it past upright, gravity does the rest, and it lands on its neighbours.
 import * as THREE from 'three';
-import { M, clamp, damp } from './util.js';
+import { M, clamp, damp } from './util.js'; import { blankSleeve } from './files.js';
 const BACK = -.297, FRONT = .60, GAP = .0047, L = .315;
 const cache = new Map(), loader = new THREE.TextureLoader().setCrossOrigin('anonymous'); let maxAniso = 8;
 export function coverTexture(url) { // small least-recently-used cache, so a 500-album library stays light
   let c = cache.get(url); if (c) { cache.delete(url); cache.set(url, c); return c; }
-  c = loader.loadAsync(url).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = maxAniso; return t; }); c.catch(() => cache.delete(url)); cache.set(url, c);
+  c = (url?.startsWith('blank:') ? blankSleeve(...JSON.parse(url.slice(6))) : Promise.resolve(url)).then(u => loader.loadAsync(u).finally(() => u !== url && URL.revokeObjectURL(u))).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = maxAniso; return t; }); c.catch(() => cache.delete(url)); cache.set(url, c);
   if (cache.size > 70) { const [k, v] = cache.entries().next().value; cache.delete(k); v.then(t => t.users ? cache.set(k, v) : t.dispose()).catch(() => {}); } return c;
 }
 export class Sleeve {
