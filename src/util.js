@@ -15,4 +15,5 @@ export class Spring3 { // springy vector follower
   step(to, dt) { const a = to.clone().sub(this.p).multiplyScalar(this.k).addScaledVector(this.v, -2 * this.z * Math.sqrt(this.k)); this.v.addScaledVector(a, dt); this.p.addScaledVector(this.v, dt); return this.p; }
 }
 export const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n.startsWith('on') ? e.addEventListener(n.slice(2), v) : n === 'text' ? (e.textContent = v) : e.setAttribute(n, v); e.append(...k); return e; };
+export const grouped = (...kids) => { const out = []; for (const k of kids) k.tagName === 'H3' ? out.push(el('section', {}, k)) : out.length ? out.at(-1).append(k) : out.push(k); return out; }; // a heading and what belongs to it stay together
 export const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
