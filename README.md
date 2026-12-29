@@ -7,7 +7,11 @@ Your Spotify albums as vinyl, in a 3D room. Flick through the crate, put a recor
 - Tug the chain (or press L) for the lamp. Space stops and starts. Arrow keys change song, or flick through the crate.
 - Every record is pressed in colours taken from its cover. Long albums (20 songs or more) come as two records or more and change over by themselves.
 - Or do it by hand: pull the record out of the sleeve, let go above the player, then drag the needle across.
-- Needs Spotify Premium and Windows 10 or 11. If Spotify's player can't start, it steers a Spotify app that is already open.
+- **Your own music:** press **Add music**, or drop songs or folders on the window. MP3, M4A, FLAC, WAV, OGG and OPUS play without Spotify.
+- **Walk around** the room, earn coins, and buy speakers, record players and furniture in **My room**. There is a shelf for three favourites, and a mod menu.
+- **3D sound** plays the music as if it came from the speakers in the room: move them, tune them, and walk past them.
+- Works on wide screens and on tall ones (portrait).
+- Spotify needs Premium. The app needs Windows 10 or 11. If Spotify's player can't start, it steers a Spotify app that is already open.
 
 ## First-time setup (once)
 Spotify needs every app to have its own ID. The login screen walks through it: make an app at developer.spotify.com/dashboard, paste in the
