@@ -63,6 +63,8 @@ function prepare(st) { // the Blender record, readied once and then copied
   const mat = new THREE.ShaderMaterial({ uniforms: { A: { value: new THREE.Vector3() }, B: { value: new THREE.Vector3() }, C: { value: new THREE.Vector3() }, K: { value: 0 }, s: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: PAINT, depthTest: false, depthWrite: false, blending: THREE.NoBlending }), scene = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; scene.add(q);
   kit = { src, mat, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), hit: new THREE.CylinderGeometry(.151, .151, .002, 44), hidden: new THREE.MeshBasicMaterial({ visible: false }) };
 }
+const up = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const clear = p => .80 + .235 * Math.max(up(.03, .17, p.x) * up(.78, .66, p.z), up(-.10, -.20, p.x) * up(.34, .24, p.z)); // how high a carried record must be to pass over the crate and the sleeve on the wall
 export class Disc {
   constructor(st) {
     if (!kit) prepare(st); this.st = st; this.g = kit.src.clone(true); this.mode = 'off'; this.out = this.to = this.vo = 0; this.groove = new THREE.DataTexture(new Uint8Array(1024 * 4), 1024, 1); this.groove.minFilter = this.groove.magFilter = THREE.LinearFilter;
@@ -80,10 +82,10 @@ export class Disc {
   }
   tuck(s) { this.s = s; this.mode = 'sleeve'; this.out = this.to = this.vo = 0; this.g.visible = false; this.st.scene.add(this.g); }
   carry() { this.mode = 'hand'; this.pos = new Spring3(this.g.position, 95, .8); this.aim = this.g.position.clone(); this.q = this.g.quaternion.clone(); }
-  pose() { const g = this.s.g, x = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion), z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion); this.g.position.set(0, .1575, 0).applyQuaternion(g.quaternion).add(g.position).addScaledVector(x, this.out).addScaledVector(z, -.0008 - this.k * .0011); this.g.quaternion.copy(g.quaternion).multiply(UPR); }
+  pose() { const g = this.s.g, x = new THREE.Vector3(1, 0, 0).applyQuaternion(g.quaternion), z = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion); this.g.position.set(0, .1575, 0).applyQuaternion(g.quaternion).add(g.position).addScaledVector(x, this.out).addScaledVector(z, -.0008 - this.k * .0022); this.g.quaternion.copy(g.quaternion).multiply(UPR); }
   tick(dt) {
     if (this.mode === 'sleeve') { if (this.held) this.out = damp(this.out, this.to, 30, dt); else { this.vo += ((this.to - this.out) * 130 - this.vo * 19) * dt; this.out = Math.max(0, this.out + this.vo * dt); } this.g.visible = this.out > .003 || this.to > 0; this.pose(); }
-    else if (this.mode === 'hand') { let t = dt; while (t > 0) { const h = Math.min(t, 1 / 120); t -= h; this.pos.step(this.aim, h); } const v = this.pos.v; this.q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(.17 + v.z * .16, -.5, .6), 0, clamp(-v.x * .16, -.5, .5))), 1 - Math.exp(-8 * dt)); this.g.position.copy(this.pos.p); this.g.quaternion.copy(this.q); }
+    else if (this.mode === 'hand') { let t = dt; while (t > 0) { const h = Math.min(t, 1 / 120); t -= h; this.pos.step(this.aim, h); const f = clear(this.pos.p); if (this.pos.p.y < f) { this.pos.p.y = f; this.pos.v.y = Math.max(0, this.pos.v.y); } } const v = this.pos.v; this.q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(clamp(.17 + v.z * .16, -.5, .6), 0, clamp(-v.x * .16, -.5, .5))), 1 - Math.exp(-8 * dt)); this.g.position.copy(this.pos.p); this.g.quaternion.copy(this.q); }
   }
   stop() { this.mode = 'off'; this.held = false; this.g.removeFromParent(); this.s = null; }
 }

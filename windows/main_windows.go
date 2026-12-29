@@ -19,6 +19,7 @@ const (
 	class     = "ListeningRoomWindow"
 	night     = 0x000d0c0a // #0a0c0d, the way Windows writes colours (BGR)
 	cream     = 0x00cbe7f6
+	version   = "1.1.0"
 	getEngine = "https://go.microsoft.com/fwlink/p/?LinkId=2124703" // Microsoft's own WebView2 installer
 )
 
@@ -95,9 +96,14 @@ func main() {
 	}
 	dataDir = filepath.Join(base, "Listening Room")
 	os.MkdirAll(dataDir, 0o755)
-	if f, err := os.Create(filepath.Join(dataDir, "log.txt")); err == nil {
+	logs, how := filepath.Join(dataDir, "log.txt"), os.O_CREATE|os.O_WRONLY|os.O_APPEND
+	if i, err := os.Stat(logs); err == nil && i.Size() > 200<<10 { // keeps the last few runs, but never grows for ever
+		how = os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	}
+	if f, err := os.OpenFile(logs, how, 0o644); err == nil {
 		log.SetOutput(f)
 	}
+	log.Println("---- opened, version", version)
 	defer func() {
 		if e := recover(); e != nil {
 			log.Println("stopped:", e)
