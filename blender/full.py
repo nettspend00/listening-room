@@ -208,15 +208,15 @@ def art(g='far'):
         z = 1.56; y = -D; F_ = T(cx, y, z) @ Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
         K = [(0, .0), (0, .022), (.004, .026), (.014, .026), (.018, .022), (.018, .010)]; o = rr(-w / 2, w / 2, -h / 2, h / 2, .001, 1); st(loft('frame', [[(px, pz, q) for px, pz in o(d)] for d, q in K], MATS['walnut'], F_, cap0=False, cap1=False, us=1 / 1.2, vs=1 / .6), g)
         for nm, d, q, m in (('mount', .018, .0105, 'mount'), ('print', .07, .0112, 'art')):
-            a, b = w / 2 - d, h / 2 - d; uv = [(1, 0), (0, 0), (0, 1), (1, 1)]; uv = [((i + u) / 3, v) for u, v in uv]; P = [F_ @ Vector(p) for p in ((-a, -b, q), (a, -b, q), (a, b, q), (-a, b, q))]; o2 = mesh(nm, P, [(3, 2, 1, 0)], uv[::-1], MATS[m], weighted=False, smooth=False); st(o2, g)
-        a, b = w / 2 - .018, h / 2 - .018; P = [F_ @ Vector(p) for p in ((-a, -b, .016), (a, -b, .016), (a, b, .016), (-a, b, .016))]; st(mesh('pic_glass', P, [(3, 2, 1, 0)], [(0, 0)] * 4, MATS['pane'], weighted=False, smooth=False), 'glass')
+            a, b = w / 2 - d, h / 2 - d; uv = [((i + u) / 3, v) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))]; P = [F_ @ Vector(p) for p in ((-a, -b, q), (a, -b, q), (a, b, q), (-a, b, q))]; o2 = mesh(nm, P, [(0, 1, 2, 3)], uv, MATS[m], weighted=False, smooth=False); st(o2, g)
+        a, b = w / 2 - .018, h / 2 - .018; P = [F_ @ Vector(p) for p in ((-a, -b, .016), (a, -b, .016), (a, b, .016), (-a, b, .016))]; st(mesh('pic_glass', P, [(0, 1, 2, 3)], [(0, 0)] * 4, MATS['pane'], weighted=False, smooth=False), 'glass')
 
 def record_wall(g='far'):
     """open walnut shelving full of records, far end of the right wall"""
     w = MATS['walnut']; g1, k = 1 / 1.2, 1 / .6; y0, y1 = -3.92, -2.78; x0, x1 = W - .36, W - .004; t = .020; n = 3; rows = 3; cell = .335; z0 = .09; r2 = random.Random(11); hz = z0 + rows * (cell + t) + t
     for i in range(rows + 1): z = z0 + i * (cell + t); st(slab('rs_h', rr(x0, x1, y0, y1, .002, 2), z, z + t, w, rt=.003, rb=.003, n=2, us=g1, vs=k), g)
-    for i in range(n + 1): y = y0 + (y1 - y0 - t) * i / n; st(slab('rs_v', rr(z0 + t, hz - t, y, y + t, .001, 1), x0 + .002, x1, w, Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))), rt=.002, rb=.002, n=2, us=g1, vs=k), g); STATIC[-1].data.flip_normals()
-    st(slab('rs_back', rr(z0, hz, y0, y1, .001, 1), x1 - .004, x1, MATS['walnut_dark'], Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))), rt=.0005, rb=.0005, n=1), g); STATIC[-1].data.flip_normals(); st(slab('rs_base', rr(x0 + .03, x1, y0 + .03, y1 - .03, .004, 3), 0, z0 + .002, MATS['walnut_dark'], rt=.001, rb=.001, n=1), g)
+    for i in range(n + 1): y = y0 + (y1 - y0 - t) * i / n; st(slab('rs_v', rr(z0 + t, hz - t, y, y + t, .001, 1), x0 + .002, x1, w, Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))), rt=.002, rb=.002, n=2, us=g1, vs=k), g)
+    st(slab('rs_back', rr(z0, hz, y0, y1, .001, 1), x1 - .004, x1, MATS['walnut_dark'], Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1))), rt=.0005, rb=.0005, n=1), g); st(slab('rs_base', rr(x0 + .03, x1, y0 + .03, y1 - .03, .004, 3), 0, z0 + .002, MATS['walnut_dark'], rt=.001, rb=.001, n=1), g)
     V = []; F = []; UV = []; i = 0
     for a in range(n):
         for b in range(rows):
@@ -247,7 +247,7 @@ def lights2(which):
         o = bpy.data.objects.new(name, d); bpy.context.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(t) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); L.append(o); return o
     if 'lamp' in which: add('SPOT', 'key', (LAMP[0], LAMP[1], ZL - .012), (LAMP[0], LAMP[1], 0), 100, (1, .62, .32), spot_size=math.radians(136), spot_blend=.55, shadow_soft_size=.05)
     if 'amb' in which:
-        add('AREA', 'fill', (1.2, -3.6, 2.3), (.2, 0, .8), 9, (.62, .72, 1), size=1.6); add('AREA', 'sky', (-W - .30, -1.55, 1.5), (0, -.8, 1.0), 125, (.36, .55, 1), shape='RECTANGLE', size=1.5, size_y=1.6).visible_camera = False; add('SUN', 'dusk', (-4, -2.6, 2.2), (-4 + 2.75, -2.6 + 1.55, 2.2 - .62), 2.6, (.55, .68, 1), angle=math.radians(1.6))
+        add('AREA', 'fill', (.5, -2.5, 2.46), (.5, -2.5, 0), 13, (.62, .72, 1), size=2.6); add('AREA', 'sky', (-W - .30, -1.55, 1.5), (0, -.8, 1.0), 125, (.36, .55, 1), shape='RECTANGLE', size=1.5, size_y=1.6).visible_camera = False; add('SUN', 'dusk', (-4, -2.6, 2.2), (-4 + 2.75, -2.6 + 1.55, 2.2 - .62), 2.6, (.55, .68, 1), angle=math.radians(1.6))
     if 'acc' in which:
         add('POINT', 'glow', (1.10, -.085, .17), (1.1, 0, 1), 9.5, (1, .50, .20), shadow_soft_size=.05); add('POINT', 'floor', (FLAMP[0], FLAMP[1], 1.44), (0, 0, 0), 38, (1, .60, .30), shadow_soft_size=.04)
         for y in FAVS: add('AREA', 'pic', (W - .170, y, FAV[2] + .515), (W - .05, y, FAV[2] + .12), 1.5, (1, .66, .36), shape='RECTANGLE', size=.14, size_y=.012)

@@ -22,7 +22,7 @@ if grp == 'contact': # soft shadow each thing leaves on whatever it stands on
 lights2((kind,)); cycles(spp); deck = int(grp[4:]) if grp.startswith('deck') else 1
 def hide(n, on=True):
     if n in ob: ob[n].hide_render = on
-for n in ('pendant', 'pull', 'record', 'sleeve', 'tonearm', 'tonearm2', 'tonearm3', 'tonearm4', 'needle0', 'needle1', 'S_litb', 'S_lounge', 'S_sofa', 'S_rug2', 'S_rug3', 'S_panels', 'stand'): hide(n)
+for n in ('pendant', 'pull', 'record', 'sleeve', 'tonearm', 'tonearm2', 'tonearm3', 'tonearm4', 'needle0', 'needle1', 'S_litb', 'S_lounge', 'S_sofa', 'S_rug2', 'S_rug3', 'S_panels', 'stand', 'S_glass'): hide(n) # the panes would keep the evening light out
 for o in ob:
     if o.name.startswith('spk_'): o.hide_render = True
 for k in range(1, 5):

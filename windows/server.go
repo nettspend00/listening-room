@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -46,6 +47,7 @@ type room struct {
 	mu      sync.Mutex
 	engine  *sound.Engine
 	back    map[string]string // what Spotify sent back, by login attempt
+	keep    string            // the file with your room in it
 	asked   atomic.Bool       // the window has fetched the page
 	up      atomic.Bool       // the page says the room is on screen
 }
@@ -112,7 +114,7 @@ func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
 		http.Error(w, "no", http.StatusForbidden)
 		return
 	}
-	body, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 128<<10))
 	switch {
 	case strings.HasPrefix(what, "sound/"):
 		s.sound(w, r, what[6:], body)
@@ -134,6 +136,30 @@ func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
 		}
 		s.open(string(body))
 		w.WriteHeader(http.StatusNoContent)
+	case what == "save": // your room, coins and favourites, in a file of their own
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if r.Method == http.MethodPost {
+			if s.keep == "" || !json.Valid(body) {
+				http.Error(w, "not kept", http.StatusBadRequest)
+				return
+			}
+			if err := os.WriteFile(s.keep+".new", body, 0o644); err == nil { // never leaves half a file behind
+				err = os.Rename(s.keep+".new", s.keep)
+				if err != nil {
+					log.Println("saving:", err)
+				}
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		b, err := os.ReadFile(s.keep)
+		if err != nil || !json.Valid(b) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
 	case what == "up" && r.Method == http.MethodPost:
 		s.up.Store(true)
 		log.Printf("the room is up: %.200q", body)

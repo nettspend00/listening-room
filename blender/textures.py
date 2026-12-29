@@ -167,6 +167,29 @@ def rug2():
     P = np.array([[.46, .13, .075], [.075, .115, .19], [.80, .70, .52], [.70, .40, .17], [.30, .36, .32]]); C = P[I]; C = C * (1 + .10 * np.repeat(np.repeat(r.standard_normal((H // 2 + 1, 1)), 2, 0)[:H], K, 1)[..., None] * .5 + .05 * r.standard_normal((H, K, 1)))
     from PIL import Image as Im; C = np.asarray(Im.fromarray((np.clip(C, 0, 1) * 255).astype(np.uint8)).resize((w, h), Im.LANCZOS)) / 255.; wear = np.clip(fbm(h, w, 5, 7, r, 5) * .5 + .1, 0, .6)[..., None]; C = C * (1 - wear * .45) + np.array([.62, .52, .40]) * wear * .45; q = 1 + .10 * np.sin(np.arange(h) / h * 2 * np.pi * 330)[:, None, None]; save('rug2_c', C * q * (1 + .06 * fbm(h, w, 200, 260, r, 2)[..., None]), 86)
 
+def _wall(name, L, H, k):
+    """same average colour as the plaster, so any paint works on it"""
+    base = np.array(Image.open(f'{OUT}/plaster_c.webp').convert('RGB')) / 255.; mean = (base ** 2.2).mean((0, 1)); c = mean[None, None] * (L / L.mean())[..., None]; save(name + '_c', np.clip(c, 0, 1) ** (1 / 2.2), 86); save(name + '_n', normal(H, k), 86)
+
+def brick():
+    """old bricks under several coats of paint: 10 across and 30 up in 2.4 metres, joints half full of paint"""
+    h = w = 2048; r = np.random.default_rng(21); Y, X = np.mgrid[0:h, 0:w].astype(np.float32); bw, bh = w / 10, h / 30; jx, jy = fbm(h, w, 40, 40, r, 4), fbm(h, w, 40, 40, r, 4); x, y = X + jx * 2.1, Y + jy * 2.1
+    row = np.floor(y / bh).astype(int); xs = x / bw + (row % 2) * .5; col = np.floor(xs).astype(int); u = (xs - col - .5) * bw; v = (y / bh - row - .5) * bh; g = 5.5; R = 7.; hx, hy = bw / 2 - g, bh / 2 - g
+    q = np.stack([np.abs(u) - hx + R, np.abs(v) - hy + R]); d = np.hypot(*np.maximum(q, 0)) + np.minimum(q.max(0), 0) - R; face = 1 / (1 + np.exp(np.clip(d / 1.5, -30, 30)))
+    T = r.standard_normal((40, 24)); tone = T[row % 40, col % 24]; tilt = r.standard_normal((40, 24, 2)); a = tilt[row % 40, col % 24]; rough = fbm(h, w, 60, 60, r, 5); fine = vnoise(h, w, 800, 800, r); pits = np.clip(fbm(h, w, 110, 110, r, 3) - 1.55, 0, 1)
+    H = face * (9 + tone * .9 + (a[..., 0] * u / bw + a[..., 1] * v / bh) * 2.4 + rough * .9 - pits * 7) + fine * .16 + (1 - face) * rough * .8; H = gaussian_filter(H, .9)
+    ao = gaussian_filter(face, 9); _wall('brick', np.clip(.80 + .20 * ao + face * tone * .035 + .045 * fbm(h, w, 3, 3, r, 5) + .02 * rough - pits * .25 - (1 - face) * .22, .2, 1.6), H, .62)
+
+def concrete():
+    """poured concrete: two boards high, tie holes, small bubbles, cloudy grey"""
+    h = w = 2048; r = np.random.default_rng(22); Y, X = np.mgrid[0:h, 0:w].astype(np.float32); cloud = fbm(h, w, 3, 4, r, 7, .56); streak = fbm(h, w, 2, 34, r, 4); fine = vnoise(h, w, 900, 900, r); H = cloud * .5 + fine * .12 + fbm(h, w, 30, 30, r, 4) * .35; L = 1 + .10 * cloud + .05 * streak + .015 * fine
+    for y0 in (0, h / 2, h): d = np.abs(Y - y0 + 1.2 * fbm(h, w, 1, 30, r, 3)); H -= 6 * np.exp(-(d / 2.6) ** 2); L -= .28 * np.exp(-(d / 3.2) ** 2); H += .8 * (np.sign(Y - y0)) * np.exp(-d / 60)
+    for x0 in (0, w): d = np.abs(X - x0); H -= 6 * np.exp(-(d / 2.6) ** 2); L -= .28 * np.exp(-(d / 3.2) ** 2)
+    for cx in (w * .125, w * .375, w * .625, w * .875):
+        for cy in (h * .11, h * .39, h * .61, h * .89): d = np.hypot(X - cx, Y - cy); s = 1 / (1 + np.exp(np.clip((d - 12) / .9, -30, 30))); H -= s * 15; L *= 1 - s * .45; ring = np.exp(-((d - 15) / 3) ** 2); H += ring * .9
+    for _ in range(950): cx, cy, R = r.uniform(8, w - 8), r.uniform(8, h - 8), abs(r.normal(0, 1.7)) + .8; x0, x1, y0, y1 = [int(v) for v in (max(0, cx - 14), min(w, cx + 14), max(0, cy - 14), min(h, cy + 14))]; d = np.hypot(X[y0:y1, x0:x1] - cx, (Y[y0:y1, x0:x1] - cy) * r.uniform(.8, 1.3)); s = 1 / (1 + np.exp(np.clip((d - R) / .5, -30, 30))); H[y0:y1, x0:x1] -= s * 4; L[y0:y1, x0:x1] *= 1 - s * .4
+    _wall('concrete', np.clip(L, .2, 1.6), gaussian_filter(H, .7), .7)
+
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); fs = dict(walnut=walnut, oak=oak, plaster=plaster, linen=linen, rug=rug, spines=spines, leaf=leaf, art=art, dusk=dusk, rug2=rug2)
+    os.makedirs(OUT, exist_ok=True); fs = dict(walnut=walnut, oak=oak, plaster=plaster, linen=linen, rug=rug, spines=spines, leaf=leaf, art=art, dusk=dusk, rug2=rug2, brick=brick, concrete=concrete)
     for k in (fs if sys.argv[1] == 'all' else sys.argv[1:]): fs[k]()
