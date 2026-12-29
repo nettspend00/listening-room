@@ -9,7 +9,8 @@ import (
 
 // Only for testing on other systems: the same server, without the Windows window.
 func main() {
-	s := newRoom(func(u string) { fmt.Println("open", u) }, func() { fmt.Println("arrived") })
+	soundTest = os.Getenv("SOUND_TEST")
+	s := newRoom(func(u string) { fmt.Println("open", u) }, func() { fmt.Println("arrived") }, func() uint32 { return 0 })
 	if err := s.serve(); err != nil {
 		fmt.Println(err)
 		os.Exit(1)

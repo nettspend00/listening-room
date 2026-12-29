@@ -1,0 +1,16 @@
+// Room sound: tells the Windows side where you and the speakers are, and reads back how the music moves. Without the PC app it simply stays off.
+const QUIET = .02, post = (what, body) => fetch('app/sound/' + what, { method: 'POST', headers: { 'X-Room': '1' }, body: body === undefined ? '' : JSON.stringify(body) });
+export class RoomSound {
+  constructor(o) { Object.assign(this, { note: () => {}, volume: () => {}, scene: () => ({}), change: () => {} }, o); this.state = 0; this.why = ''; this.bass = this.mid = this.high = 0; this.headphones = false; this.want = false; this.sent = ''; this.at = 0; }
+  get on() { return this.state === 3; }
+  async start() { if (this.want) return; this.want = true; this.why = ''; if (!this.reading) { this.reading = true; this.read(); } try { await post('stop'); this.sent = JSON.stringify(this.scene()); await post('start', this.scene()); this.note('room sound: starting'); } catch (e) { this.lost(e.message); } }
+  async stop() { if (!this.want) return; this.want = false; try { await post('stop'); } catch {} this.volume(null); this.change(); }
+  lost(why) { this.want = false; this.why = why || 'it stopped'; this.volume(null); this.note('room sound off: ' + this.why); post('stop').catch(() => {}); this.change(); }
+  async read() { for (;;) { try { const r = await fetch('app/sound/levels', { headers: { 'X-Room': '1' } }); if (!r.ok) throw Error('no answer'); const rd = r.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const L = buf.split('\n'); buf = L.pop(); if (L.length) this.hear(L.at(-1)); } } catch {} if (this.on) this.lost('the app stopped answering'); this.state = 0; await new Promise(f => setTimeout(f, 1000)); } }
+  hear(l) { const [s, p, b, m, h, ...why] = l.split(' '), was = this.state; this.state = +s; this.bass = +b; this.mid = +m; this.high = +h; const hp = p === '1'; if (hp !== this.headphones) { this.headphones = hp; this.note('headphones: ' + hp); this.change(); } if (was === this.state) return; if (this.state === 2 && this.want) this.hand(); if (this.state === 4 && this.want) this.lost(why.join(' ')); this.change(); }
+  async hand() { await new Promise(f => setTimeout(f, 700)); if (!this.want || this.state !== 2) return; await this.volume(QUIET); await new Promise(f => setTimeout(f, 60)); await post('go', QUIET); this.note('room sound: on'); } // listen for a moment, turn the original far down, then let the room take over
+  tick() { if (!this.want) return; const now = performance.now(); if (now - this.at < 33) return; this.at = now; const s = JSON.stringify(this.scene()); if (s === this.sent || this.busy) return; this.sent = s; this.busy = true; fetch('app/sound/scene', { method: 'POST', headers: { 'X-Room': '1' }, body: s }).catch(() => {}).finally(() => { this.busy = false; }); }
+  async measure(s) { const r = await post('measure', s || this.scene()); return r.ok ? r.json() : null; }
+}
+// what things are made of: how much bass, middle and treble each soaks up
+export const STUFF = { plaster: [.10, .05, .05], panel: [.22, .10, .08], brick: [.04, .04, .07], concrete: [.02, .02, .03], wood: [.12, .08, .07], rug: [.08, .30, .55], carpet: [.12, .35, .60], curtain: [.10, .45, .65], foam: [.25, .85, .95], glass: [.18, .05, .03] };

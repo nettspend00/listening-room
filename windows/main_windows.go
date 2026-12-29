@@ -12,6 +12,8 @@ import (
 	"github.com/wailsapp/go-webview2/pkg/edge"
 	"github.com/wailsapp/go-webview2/webviewloader"
 	"golang.org/x/sys/windows"
+
+	"listeningroom/sound"
 )
 
 const (
@@ -31,6 +33,7 @@ var (
 	full               bool
 	before             placement
 	dataDir            string
+	engine             *sound.Engine
 )
 
 type rect struct{ L, T, R, B int32 }
@@ -103,7 +106,7 @@ func main() {
 	if f, err := os.OpenFile(logs, how, 0o644); err == nil {
 		log.SetOutput(f)
 	}
-	log.Println("---- opened, version", version)
+	log.Println("---- opened, version", version, map[bool]string{true: "sound test"}[soundTest != ""])
 	defer func() {
 		if e := recover(); e != nil {
 			log.Println("stopped:", e)
@@ -112,15 +115,16 @@ func main() {
 		}
 	}()
 
-	s := newRoom(openOutside, func() { toFront(hwnd) })
+	s := newRoom(openOutside, func() { toFront(hwnd) }, func() uint32 { return sound.ChildOf(windows.GetCurrentProcessId(), "msedgewebview2.exe") })
 	if err := s.serve(); err != nil {
 		log.Println(err)
 		say("Another program is using the address this app needs (http://"+addr+"). Restart your PC and open the listening room again.", windows.MB_ICONERROR)
 		return
 	}
-	engine, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
-	log.Println("engine", engine, err)
-	if engine == "" {
+	engine = s.engine
+	have, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
+	log.Println("engine", have, err)
+	if have == "" {
 		if say("The listening room needs a free part of Windows called WebView2, and this PC doesn't have it.\n\nDownload it from Microsoft now? Install it, then open the listening room again.", windows.MB_YESNO|windows.MB_ICONINFORMATION) == 6 {
 			openOutside(getEngine)
 		}
@@ -249,6 +253,9 @@ func proc(h, msg, w, l uintptr) uintptr {
 		return 0
 	case 0x0010: // closing
 		remember()
+		if engine != nil {
+			engine.Stop()
+		}
 		if view != nil {
 			view.ShuttingDown()
 		}

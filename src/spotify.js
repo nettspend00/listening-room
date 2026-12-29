@@ -61,7 +61,7 @@ export class SpotifyPlayer {
   async pause() { this.ms = this.now(); this.at = performance.now(); this.playing = false; this.quiet = performance.now() + 500; return this.remote ? this.cmd('pause') : this.sdk.pause(); }
   async resume() { if (!this.remote && (this.away || !(await this.sdk.getCurrentState()))) return this.play(this.album, this.i, this.ms); this.at = performance.now(); this.playing = true; this.quiet = performance.now() + 500; return this.remote ? this.cmd('play') : this.sdk.resume(); }
   seek(i, ms) { return this.play(this.album, i, ms); }
-  setVolume(v) { this.vol = v; if (this.remote) { clearTimeout(this.vt); this.vt = setTimeout(() => this.cmd('volume', 'PUT', { volume_percent: Math.round(v * 100) }).catch(() => {}), 250); } else this.sdk?.setVolume(v); }
+  setVolume(v) { this.vol = v; if (this.remote) { clearTimeout(this.vt); this.vt = setTimeout(() => this.cmd('volume', 'PUT', { volume_percent: Math.round(v * 100) }).catch(() => {}), 250); } else return this.sdk?.setVolume(v); }
   setRate(r) { if (!this.album) return; if (r < .35 && this.playing) { this.held = true; this.pause().catch(() => {}); } else if (r > .92 && this.held) { this.held = false; this.resume().catch(() => {}); } } // stop the record with your hand and the song stops
   level() { const s = this.state(); return s && this.playing ? [this.vol * .9, s.ms / s.dur * .95] : [0, 0]; } // Spotify keeps the raw sound locked: left meter shows volume, right shows the song's progress
 }

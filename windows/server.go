@@ -14,6 +14,8 @@ import (
 	"path"
 	"strings"
 	"sync"
+
+	"listeningroom/sound"
 )
 
 //go:embed all:web
@@ -34,20 +36,23 @@ func mayOpen(raw string) bool {
 	return u.Host == "developer.spotify.com" || u.Host == "open.spotify.com" || (u.Host == "accounts.spotify.com" && u.Path == "/authorize")
 }
 
+var soundTest string // set when building the small program that only tries out the 3D sound
+
 type room struct {
 	files   fs.FS
 	open    func(string) // open a page in the normal browser
 	arrived func()       // someone just finished logging in
 	mu      sync.Mutex
+	engine  *sound.Engine
 	back    map[string]string // what Spotify sent back, by login attempt
 }
 
-func newRoom(open func(string), arrived func()) *room {
+func newRoom(open func(string), arrived func(), listenTo func() uint32) *room {
 	f, err := fs.Sub(web, "web")
 	if err != nil {
 		panic(err)
 	}
-	return &room{files: f, open: open, arrived: arrived, back: map[string]string{}}
+	return &room{files: f, open: open, arrived: arrived, engine: sound.NewEngine(listenTo), back: map[string]string{}}
 }
 
 func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -87,6 +92,9 @@ func (s *room) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c := map[string]any{}
 		json.Unmarshal(b, &c)
 		c["app"] = true
+		if soundTest != "" {
+			c["soundTest"] = true
+		}
 		b, _ = json.Marshal(c)
 	}
 	if t := types[path.Ext(p)]; t != "" {
@@ -102,6 +110,8 @@ func (s *room) app(w http.ResponseWriter, r *http.Request, what string) {
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
 	switch {
+	case strings.HasPrefix(what, "sound/"):
+		s.sound(w, r, what[6:], body)
 	case what == "back":
 		s.mu.Lock()
 		q, ok := s.back[r.URL.Query().Get("state")]

@@ -6,4 +6,4 @@ const f = 'windows/winres/winres.json', w = readFileSync(f, 'utf8').replace(/"(f
 const m = 'windows/main_windows.go'; writeFileSync(m, readFileSync(m, 'utf8').replace(/version   = "[\d.]+"/, `version   = "${v}"`));
 if (process.argv[2] === 'test') { go(['build', '-o', '../dist/room-server', '.']); console.log('built dist/room-server'); } else {
   go(['run', 'github.com/tc-hib/go-winres@v0.3.3', 'make', '--arch', 'amd64']);
-  go(['build', '-trimpath', '-ldflags', '-H windowsgui -s -w', '-o', '../dist/Listening Room.exe', '.'], { GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' }); console.log(`built dist/Listening Room.exe ${v}, ${(statSync('dist/Listening Room.exe').size / 1e6).toFixed(1)} MB`); }
+  const only = process.argv[2] === 'soundtest', out = `dist/Listening Room${only ? ' sound test' : ''}.exe`; go(['build', '-trimpath', '-ldflags', '-H windowsgui -s -w' + (only ? ' -X main.soundTest=1' : ''), '-o', '../' + out, '.'], { GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' }); console.log(`built ${out} ${v}, ${(statSync(out).size / 1e6).toFixed(1)} MB`); }
