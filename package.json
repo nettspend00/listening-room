@@ -1,6 +1,6 @@
 {
   "name": "listening-room",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A 3D listening room for your Spotify albums",
   "scripts": {
     "build": "node tools/build.mjs",

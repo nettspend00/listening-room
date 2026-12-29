@@ -52,5 +52,5 @@ export const samples = [
     Hold it closer to the phone
     I can dance across the kitchen
     And never dance alone`)),
-  A('salt', 'Salt', 'North Harbour Choir', 1998, ['#15161a', '#e0432a'], 'ambient', 60, 2, ['Salt', 'Harbour Wall', 'Fog Signal']), A('mineral', 'Mineral', 'Oda Kishimoto', 1986, ['#8d918f', '#eeebe4'], 'ambient', 64, 5, ['Feldspar', 'Mica', 'Slate', 'Persimmon Stone']), A('sleeping', 'Field recordings for sleeping', 'Hollow Pines', 1982, ['#4d6a66', '#f5f0df'], 'ambient', 56, 9, ['First Ridge', 'Second Ridge', 'Third Ridge', 'Valley, No Wind']),
+  A('salt', 'Salt', 'North Harbour Choir', 1998, ['#15161a', '#e0432a'], 'ambient', 60, 2, ['Salt', 'Harbour Wall', 'Fog Signal']), A('mineral', 'Mineral', 'Oda Kishimoto', 1986, ['#8d918f', '#eeebe4'], 'ambient', 64, 5, ['Feldspar', 'Mica', 'Slate', 'Persimmon Stone']), A('sleeping', 'Field recordings for sleeping', 'Hollow Pines', 1982, ['#4d6a66', '#f5f0df'], 'ambient', 56, 9, ['First Ridge', 'Second Ridge', 'Third Ridge', 'Rain on the Tent', 'The Long Meadow', 'Owl, Far Off', 'River Under Ice', 'Four in the Morning', 'Pine Resin', 'A Gate Somewhere', 'Fog Lifting', 'Last Ridge', 'Boathouse', 'Reeds', 'Low Cloud', 'Swallows', 'The Hay Barn', 'Bees at Noon', 'Dry Stream', 'Heat Lightning', 'Moths', 'The Porch Light', 'Crickets', 'Home by the Lane']),
 ];
