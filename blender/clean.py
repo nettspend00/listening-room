@@ -2,7 +2,7 @@
 usage: clean.py <raw dir> <name> [lightmap|env]"""
 import sys, os, json, numpy as np, bpy
 from PIL import Image
-RAW, name = os.path.abspath(sys.argv[1]), sys.argv[2]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'light'); os.makedirs(OUT, exist_ok=True)
+RAW, name = os.path.abspath(sys.argv[1]), sys.argv[2]; OUT = os.environ.get('LIGHT_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'light'); os.makedirs(OUT, exist_ok=True)
 a = np.load(f'{RAW}/{name}.npy'); h, w = a.shape[:2]
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
 im = bpy.data.images.new('src', w, h, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.dstack([a, np.ones((h, w), np.float32)]).astype(np.float32).ravel())

@@ -130,6 +130,43 @@ def spines():
         s = s * (1 - wear) + np.array([.80, .75, .65]) * wear; s *= np.clip(.45 + edge / 5, 0, 1); s *= 1 + .05 * fbm(h, cw, 20, 2, r, 3)[..., None]; C[:, i * cw:(i + 1) * cw] = s
     save('spines_c', C, 86)
 
+def art():
+    """three quiet screen prints: rings, waves, stacked arches"""
+    w, h = 512, 720; r = np.random.default_rng(8); y, x = np.mgrid[0:h, 0:w].astype(float); C = lambda q: np.array([int(q[k:k + 2], 16) / 255 for k in (1, 3, 5)]); aa = lambda d: np.clip(.5 - d, 0, 1)[..., None]
+    def over(a, m, q): return a * (1 - m) + C(q) * m
+    A = np.ones((h, w, 3)) * C('#e6dac0'); d = np.hypot(x - 256, y - 300)
+    for i, q in enumerate(('#b8431c', '#d98a3a', '#24423f', '#e6dac0', '#1d2a2c', '#b8431c')): A = over(A, aa(d - (196 - i * 32)), q)
+    A = over(A, aa(np.maximum(np.abs(x - 256) - 196, np.abs(y - 566) - 5)), '#1d2a2c'); A = over(A, aa(np.maximum(np.abs(x - 256) - 196, np.abs(y - 590) - 2)), '#1d2a2c')
+    B = np.ones((h, w, 3)) * C('#22383a')
+    for i in range(15):
+        c = 110 + i * 38; amp = 30 * np.exp(-((i - 7) / 4.2) ** 2) + 3; l = c + amp * np.sin(x / 512 * 2 * np.pi * (1.2 + .13 * i) + i * .7) * np.exp(-((x - 256) / 170) ** 2); B = over(B, aa(np.abs(y - l) - (6.5 - .28 * abs(i - 7))) * (np.abs(x - 256) < 200)[..., None], ('#e4d3ac', '#d98a3a', '#c5542a')[2 if i % 7 == 5 else int(i % 5 == 2)])
+    E = np.ones((h, w, 3)) * C('#dcc9a2')
+    for cx, by, R, qs in ((190, 610, 150, ('#24423f', '#dcc9a2', '#4d6d60', '#dcc9a2')), (350, 610, 110, ('#b8431c', '#dcc9a2', '#d98a3a', '#dcc9a2'))):
+        for i, q in enumerate(qs): R2 = R - i * 27; top = by - 300 + (190 - cx) * .0 + (110 if cx > 200 else 0); d = np.where(y < top, np.hypot(x - cx, y - top) - R2, np.abs(x - cx) - R2); E = over(E, aa(np.maximum(d, y - by)), q)
+    E = over(E, aa(np.hypot(x - 372, y - 190) - 46), '#c5542a')
+    S = np.concatenate([A, B, E], 1); S = S * (1 + .035 * fbm(h, w * 3, 90, 200, r, 3)[..., None]) * (1 - .05 * np.clip(fbm(h, w * 3, 5, 12, r, 3), 0, 2)[..., None]); save('art_c', S, 90)
+
+def dusk():
+    """the view from the window, a little out of focus: last light, trees, a few lit windows"""
+    w, h = 1024, 720; r = np.random.default_rng(5); y = np.linspace(1, 0, h)[:, None]; x = np.arange(w)[None] / w; hz = .34
+    t = np.clip((y - hz) / (1 - hz), 0, 1) + .03 * fbm(h, w, 3, 4, r, 4) ; S = ramp(np.broadcast_to(t, (h, w)), [(0, '#d98a5c'), (.10, '#b9808a'), (.28, '#6f78a6'), (.6, '#3a5488'), (1, '#1c3262')])
+    cl = np.clip(fbm(h, w, 7, 3, r, 5) - .35, 0, 1)[..., None] * np.exp(-((y - .52) / .16) ** 2)[..., None]; S = S * (1 - cl * .5) + np.array([.80, .50, .48]) * cl * .5
+    for k, (base, rough_, col) in enumerate(((.36, .05, '#4b5273'), (.30, .08, '#262f49'), (.20, .13, '#10172a'))):
+        ln = base + rough_ * fbm(1, w, 1, 7 + 6 * k, r, 6)[0] * .55; m = np.clip((ln[None] - y) * h / (3 + 2 * k), 0, 1)[..., None]; S = S * (1 - m) + np.array([int(col[i:i + 2], 16) / 255 for i in (1, 3, 5)]) * m
+    L = np.zeros((h, w, 3)); Y, X = np.mgrid[0:h, 0:w]
+    for _ in range(46):
+        cx, cy = r.uniform(0, w), h * (1 - r.uniform(.06, .33)); R = r.uniform(3, 8); q = np.array([1, r.uniform(.55, .8), r.uniform(.2, .45)]) * r.uniform(.3, 1); L += (np.clip(R - np.hypot(X - cx, Y - cy), 0, 1.5) / 1.5)[..., None] * q
+    S = np.stack([gaussian_filter(S[..., i], 3.2) for i in range(3)], -1); L = np.stack([gaussian_filter(L[..., i], 1.6) for i in range(3)], -1); save('dusk_c', S + L * .85, 88)
+
+def rug2():
+    """hand-knotted: border, field of small repeating flowers, a stepped medallion, worn and a little uneven"""
+    w, h = 1536, 1054; r = np.random.default_rng(12); K = 256; H = int(K * h / w); y, x = np.mgrid[0:H, 0:K]; X = np.abs(x - (K - 1) / 2); Y = np.abs(y - (H - 1) / 2); ex, ey = (K / 2 - X), (H / 2 - Y); e = np.minimum(ex, ey); I = np.zeros((H, K), int)  # palette: 0 rust field
+    I[(np.abs((x % 16) - 8) + np.abs((y % 16) - 8)) <= 2] = 3; I[((np.abs((x % 16) - 8) + np.abs((y % 16) - 8)) == 4) & ((x + y) % 2 == 0)] = 4; m = X / 60 + Y / 42; s = np.floor(m * 12) / 12; I[s < 1.0] = 1; I[(s >= .92) & (s < 1.0)] = 2; I[(s < .80) & (s >= .74)] = 3; I[(s < .62)] = 0; I[(s < .62) & (s > .54)] = 2; g = (np.abs((X % 14) - 7) + np.abs((Y % 14) - 7)); I[(s < .5) & (g < 3)] = 3; I[(s < .16)] = 4
+    c = (ex + ey) < 62; I[c] = 1; I[(np.abs(ex + ey - 62) < 2)] = 2
+    t = np.where(ex < ey, y, x); b = e < 26; I[b] = 1; z = np.abs((t % 20) - 10) + np.abs(e - 14); I[b & (z < 7)] = 4; I[b & (z < 4)] = 0; I[b & (z < 1.5)] = 2; I[(e >= 26) & (e < 28)] = 2; I[(e >= 28) & (e < 30)] = 1; I[(e < 3)] = 2; I[(e >= 3) & (e < 5)] = 1; I[(e >= 23) & (e < 25)] = 3
+    P = np.array([[.46, .13, .075], [.075, .115, .19], [.80, .70, .52], [.70, .40, .17], [.30, .36, .32]]); C = P[I]; C = C * (1 + .10 * np.repeat(np.repeat(r.standard_normal((H // 2 + 1, 1)), 2, 0)[:H], K, 1)[..., None] * .5 + .05 * r.standard_normal((H, K, 1)))
+    from PIL import Image as Im; C = np.asarray(Im.fromarray((np.clip(C, 0, 1) * 255).astype(np.uint8)).resize((w, h), Im.LANCZOS)) / 255.; wear = np.clip(fbm(h, w, 5, 7, r, 5) * .5 + .1, 0, .6)[..., None]; C = C * (1 - wear * .45) + np.array([.62, .52, .40]) * wear * .45; q = 1 + .10 * np.sin(np.arange(h) / h * 2 * np.pi * 330)[:, None, None]; save('rug2_c', C * q * (1 + .06 * fbm(h, w, 200, 260, r, 2)[..., None]), 86)
+
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); fs = dict(walnut=walnut, oak=oak, plaster=plaster, linen=linen, rug=rug, spines=spines, leaf=leaf)
+    os.makedirs(OUT, exist_ok=True); fs = dict(walnut=walnut, oak=oak, plaster=plaster, linen=linen, rug=rug, spines=spines, leaf=leaf, art=art, dusk=dusk, rug2=rug2)
     for k in (fs if sys.argv[1] == 'all' else sys.argv[1:]): fs[k]()

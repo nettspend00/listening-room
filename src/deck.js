@@ -7,9 +7,9 @@ const yawToR = y => { const a = y - M.armOff - Math.atan2(M.spindle.x - M.pivot.
 const Y = new THREE.Vector3(0, 1, 0);
 export class Deck {
   constructor(st, fx) {
-    this.st = st; this.fx = fx; const N = st.N; this.platter = N.platter; this.arm = N.tonearm; this.arm.rotation.order = 'YXZ'; this.knob = N.knob; this.scene = st.scene; this.disc = null;
+    this.st = st; this.fx = fx; this.scene = st.scene; this.disc = null;
     this.w = 0; this.motor = false; this.wr = 0; this.ang = 0; this.angR = 0; this.y = 0; this.vy = 0; this.tilt = 0; this.tv = 0; this.phase = 0; this.on = false; this.free = false; this.hand = null; this.yaw = 0; this.yawV = 0; this.yawTo = 0; this.lift = 0; this.liftTo = 0; this.needle = 'rest'; this.vu = [0, 0]; this.vuV = [0, 0]; this.coneX = 0; this.p = 0; this.knobA = 0; this.knobTo = 0;
-    this.cones = [N.cone0, N.cone1].map(c => ({ c, p: c.position.clone(), d: new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion) }));
+    const N = st.N, all = [['platter', 'tonearm', 'knob'], ...[2, 3, 4].map(k => ['platter' + k, 'tonearm' + k, 'knob' + k])].map(a => a.map(n => N[n])); for (const [, a] of all) a.rotation.order = 'YXZ'; this.model = k => { [this.platter, this.arm, this.knob] = all[k - 1]; }; this.model(1); this.arm3 = new THREE.Group(); st.scene.add(this.arm3); // arm3 always moves with whichever arm is on, so the hand can find it
   }
   put(disc) { this.disc = disc; disc.mode = 'deck'; this.on = false; this.free = false; this.angR = 0; this.wr = 0; } take() { const d = this.disc; this.disc = null; this.on = this.free = false; if (d) d.mode = 'fly'; return d; }
   get rec() { return this.disc?.g; } has(track) { return !!this.disc && track >= this.disc.from && track < this.disc.last; }
@@ -28,7 +28,7 @@ export class Deck {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(this.phase), 0, Math.sin(this.phase)), Math.max(0, Math.abs(this.tilt))), warp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(this.angR), 0, -Math.sin(this.angR)), .0016); this.rec.quaternion.copy(q).multiply(warp).multiply(new THREE.Quaternion().setFromAxisAngle(Y, this.angR)); this.rec.position.set(M.spindle.x, M.spindle.y + this.y + Math.abs(this.tilt) * .06, M.spindle.z); }
     if (this.needle === 'down') this.yaw = damp(this.yaw, armYaw(lerp(M.R0, M.R1, this.p)), 9, dt); this.lift = damp(this.lift, this.liftTo, this.liftTo ? 11 : 6.5, dt);
     const surf = this.on && this.yaw < armYaw(.150) ? TOP / M.armL : 0, bob = this.needle === 'down' ? Math.sin(this.angR * 1 + 1) * .0011 + Math.sin(this.angR * 3.1) * .0004 : 0; this.arm.rotation.y = this.yaw + (this.needle === 'down' ? Math.sin(this.angR) * .0007 : 0); this.arm.rotation.x = -(surf + this.lift * .085 + bob); this.knobA = damp(this.knobA, this.knobTo, 12, dt); this.knob.rotation.y = this.knobA;
-    const [b, m] = level; this.coneX = damp(this.coneX, b, 60, dt); for (const { c, p, d } of this.cones) c.position.copy(p).addScaledVector(d, this.coneX * .0032);
+    const [b, m] = level; this.coneX = damp(this.coneX, b, 60, dt); for (const s of this.st.spk) for (const { c, p, d } of s.cones) c.position.copy(p).addScaledVector(d, this.coneX * .0032); this.arm3.position.copy(this.arm.position); this.arm3.rotation.copy(this.arm.rotation);
     [b, m].forEach((v, i) => { this.vuV[i] += ((v - this.vu[i]) * 150 - this.vuV[i] * 17) * dt; this.vu[i] = clamp(this.vu[i] + this.vuV[i] * dt, 0, 1.1); this.st.N[`needle${i}`].rotation.z = .78 - this.vu[i] * 1.5; });
   }
 }

@@ -10,6 +10,7 @@ ZR = ZP + .0305               # top of the mat: the record sits here
 ZA = ZR + .0225               # tonearm pivot height
 LAMP = (-.44, -.33); HOOK = 2.25; ZL = 1.265   # pendant: ceiling hook and rim height
 CR = (.505, -.235)            # record cradle
+PLANT = (1.66, -.38)
 rnd = random.Random(7); STATIC = []; DYN = []
 
 def reset():
@@ -201,7 +202,7 @@ def pendant():
     b = dy(lathe('pull', fillet([(0, 0), (.0062, .003), (.0078, .0125), (.0040, .021), (.0016, .024), (0, .0245)], [0, .005, .008, .004, .002, 0], 5), MATS['brass'], T(0, 0, -.022), 32)); b.location = (LAMP[0] + .09, LAMP[1] - .05, ZL - .17)
 
 def plant():
-    X, Y = 1.345, -.36; st(lathe('pot', fillet([(0, 0), (.105, 0), (.150, .10), (.158, .25), (.150, .275), (.142, .270), (.138, .24), (0, .235)], [0, .02, .10, .05, .006, .005, .01, 0], 8), MATS['pot'], T(X, Y, 0), 96), 'soft'); st(lathe('soil', [(.139, .238), (.07, .243), (0, .245)], MATS['soil'], T(X, Y, 0), 40), 'soft')
+    X, Y = PLANT; st(lathe('pot', fillet([(0, 0), (.105, 0), (.150, .10), (.158, .25), (.150, .275), (.142, .270), (.138, .24), (0, .235)], [0, .02, .10, .05, .006, .005, .01, 0], 8), MATS['pot'], T(X, Y, 0), 96), 'soft'); st(lathe('soil', [(.139, .238), (.07, .243), (0, .245)], MATS['soil'], T(X, Y, 0), 40), 'soft')
     V = []; F = []; UV = []
     def leaf(p, yaw, pitch, L, W, droop, roll):
         nx, ny = 6, 12; b = len(V); M = Matrix.Translation(p) @ R(yaw, 'Z') @ R(-pitch, 'Y') @ R(roll, 'X'); x = z = 0; a = 0; ds = L / ny
